@@ -35,9 +35,11 @@ In the firmware the speech layer takes about 18.6 KB of flash (1.8 % of the FM-1
 
 - **Firmware:** as in [BUILDING.md](BUILDING.md), with a release name, for example
   `./build.sh --release 1.8.3-tts`. This makes `build/felucca-1.8.3-tts.fwsc`.
-- **Local installer page:** run `python3 web/make_site.py build/felucca-1.8.3-tts.fwsc 1.8.3-tts build/site`, then
-  `python3 -m http.server -d build/site 8791`, and open `http://localhost:8791/webapp/installer/` in Chrome or Edge.
-  The installer can also return the FM-1 to the official firmware.
+- **Install page:** after building the firmware and the emulator, `tools/make_pages.sh 1.8.3-tts` makes the install
+  site in `build/site`: the installer, Felucca's web editor, and the emulator. To try it locally, run
+  `python3 -m http.server -d build/site 8791` and open `http://localhost:8791/` in Chrome or Edge. Adding
+  `--publish` also commits the site to the `gh-pages` branch for GitHub Pages. The installer can also return the
+  FM-1 to the official firmware.
 - **Browser emulator:** see BUILDING.md under "Browser demo". The page has **Speech** controls under the panel: on
   or off, say the screen again, speed and volume, and a transcript of what was said.
 - **Tests:** `tests/tts_test.c` (the engine) and `web/emu/tts_emu_test.mjs` (what the device says) run with
