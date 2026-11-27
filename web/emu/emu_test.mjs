@@ -27,6 +27,7 @@ async function device(saved) {
   ex.web_nor_erase();
   if (saved) restoreSectors(new Uint8Array(mem.buffer, ex.web_nor(), ex.web_nor_size()), saved);
   ex.web_boot();
+  if (ex.web_tts_on) ex.web_tts_on(0);   // Felucca-TTS: these checks are of the music; tts_emu_test.mjs hears the speech
   const d = { ex, mem, peak: 0, sig: 0, rec: false, frames: 0, kept: [] };
   d.render = (ms) => {
     const n = Math.round(ms * 44.1);

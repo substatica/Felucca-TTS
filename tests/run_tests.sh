@@ -160,6 +160,9 @@
 # Browser emulator (web/emu, when emcc is there): the firmware in WebAssembly (build/emu) boots, plays keys and MIDI,
 #                   draws, lights its LEDs, keeps a save across instances, plays a song bit for bit as the same file
 #                   built with cc (web/emu/native_check.c); the cost of 1 s of a heavy song against real time.
+#                   Felucca-TTS (web/emu/tts_emu_test.mjs): what the device says as the panel is used, and that it is heard.
+# TTS (tests/tts_test.c, Felucca-TTS): firmware/tts on its own: letter-to-sound on known words, the dictionary, numbers,
+#                   the synthesiser's level and timing (no clipping), a flush, silence at no cost; WAVs in build/host/tts/.
 # PHYS (tests/phys_test.c): stability over the whole parameter and pitch range, the worst-case cost against
 #                   the heaviest factory preset, demos in build/phys_demo/; tests/phys_ref.cpp compares the
 #                   fixed-point models with DaisySP's float originals when DaisySP is there (DAISYSP=path).
@@ -209,6 +212,9 @@ fail=0
 run() { echo "== $1"; shift; "$@" || fail=1; }
 
 run "package flash boundaries (synthetic SDK)" python3 tests/fm1pkg_test.py
+mkdir -p "$OUT/tts"
+${CC%% *} -O2 -Wall -Wno-unused-function -o "$OUT/tts_test" tests/tts_test.c -lm
+run "TTS (Felucca-TTS): letter to sound, numbers, the synthesiser's level, flush, silence" "$OUT/tts_test" "$OUT/tts"
 run "package flash boundaries (Python -O, synthetic SDK)" python3 -O tests/fm1pkg_test.py
 
 $CC -o "$OUT/storage_test" tests/storage_test.c
@@ -587,6 +593,7 @@ else
     run "browser emulator: the same song from the native build" "$OUT/emu_native" "$OUT/emu_native.f32"
     run "browser emulator: boot, keys, MIDI, screen, LEDs, PLAY, a save kept across instances, = native, cost" \
         node web/emu/emu_test.mjs build/emu/felucca.wasm "$OUT/emu_native.f32"
+    run "browser emulator (Felucca-TTS): the screen spoken, knobs, PRESETS, the MENU, speech off / on"         node web/emu/tts_emu_test.mjs build/emu/felucca.wasm
 fi
 
 [ $fail -eq 0 ] && echo "ALL HOST TESTS PASSED" || { echo "HOST TESTS FAILED"; exit 1; }

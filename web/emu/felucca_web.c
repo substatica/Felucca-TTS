@@ -28,6 +28,7 @@
 #define FELUCCA_OTA 0
 #define FELUCCA_UAC 0
 #define FELUCCA_UART 0
+#define FELUCCA_A11Y 1                   /* Felucca-TTS: the screen spoken (src/a11y.c), as on the FM-1 */
 #ifndef FELUCCA_VERSION
 #define FELUCCA_VERSION "WEB"
 #endif
@@ -251,6 +252,7 @@ static void cdc_task(void) {}
 #define usb_retry(ms) ((void)(ms))
 #define usb_detach() ((void)0)
 #include "../../firmware/src/master.c"
+#include "../../firmware/src/a11y.c"
 #include "../../firmware/src/main.c"
 #undef usb_poll
 #undef usb_start
@@ -274,6 +276,7 @@ static void web_power_on(void)
     fm1_adc_init();
     panel_init();
     felucca_init();
+    a11y_init();                          /* main.c: the speech (Felucca-TTS) */
     master_boot();                        /* main.c (#137): the pot's level from the first block */
     kb_boot_hold = 1;                     /* main.c (#137): the keys silent under the splash */
     audio_init();
@@ -296,6 +299,7 @@ static void web_frame(void)
     autosave_poll();
     ui_leds();
     ui_draw();
+    a11y_frame();                         /* main.c (Felucca-TTS) */
 }
 
 /* output ring, stereo float, filled by web_ms, drained by web_render */
@@ -495,6 +499,21 @@ EXPORT uint32_t web_test_cursor(void) { return ui.cursor; }
 EXPORT uint32_t web_test_step_note(uint32_t i, uint32_t k) { return i < NSTEP && k < TSEL->step[i].n ? TSEL->step[i].note[k] : 255u; }
 EXPORT uint32_t web_test_step_count(uint32_t i) { return i < NSTEP ? TSEL->step[i].n : 0; }
 EXPORT uint32_t web_test_seq_idx(void) { return TSEL->seq_idx; }
+
+/* Felucca-TTS: the last thing said (the page shows it, for a screen reader of the page too: aria-live), how many,
+ * speech on / off, say the screen again */
+EXPORT const char *web_tts_text(void) { return a11y_last; }
+EXPORT uint32_t web_tts_count(void) { return a11y_count; }
+EXPORT void web_tts_on(uint32_t on)
+{
+    a11y_set(on != 0u, 0);
+    if (a11y_on)
+        ann_repeat();                     /* (back on: where it is) */
+}
+EXPORT uint32_t web_tts_state(void) { return a11y_on | (uint32_t)a11y_rate << 8 | (uint32_t)a11y_vol << 20; }   /* on, speed % << 8, volume % << 20 (the gesture
+                                                                                       * changes them on the device) */
+EXPORT void web_tts_repeat(void) { ann_repeat(); }
+EXPORT uint32_t web_tts_busy(void) { return (uint32_t)tts_busy(); }
 
 EXPORT uint16_t *web_screen(void) { return web_fb; }
 EXPORT uint32_t web_screen_draws(void) { return web_draws; }

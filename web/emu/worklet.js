@@ -59,6 +59,7 @@ if (typeof registerProcessor === "function") {
       this.sentDraws = -1;
       this.sentWrites = -1;
       this.sentLeds = "";
+      this.sentSaid = 0;                              // Felucca-TTS: web_tts_count as last sent
       this.lastFrame = 0;
       this.period = 1 / 30;
       this.busy = 0;
@@ -93,6 +94,8 @@ if (typeof registerProcessor === "function") {
       else if (m.type === "master") ex.web_master(m.value | 0);
       else if (m.type === "midi") ex.web_midi(m.data[0] | 0, m.data[1] | 0, m.data[2] | 0);
       else if (m.type === "visible") this.period = m.on ? 1 / 30 : 1 / 4;
+      else if (m.type === "tts" && ex.web_tts_on) ex.web_tts_on(m.on ? 1 : 0);
+      else if (m.type === "ttsagain" && ex.web_tts_repeat) ex.web_tts_repeat();
     }
 
     publish() {
@@ -119,12 +122,23 @@ if (typeof registerProcessor === "function") {
         msg.fb = new Uint16Array(mem, ex.web_screen(), 240 * 240).slice();
         transfer.push(msg.fb.buffer);
       }
+      if (ex.web_tts_state && ex.web_tts_state() !== this.sentTts) {   // Felucca-TTS: on / off, speed (the gesture)
+        this.sentTts = ex.web_tts_state();
+        msg.tts = { on: (this.sentTts & 1) === 1, rate: (this.sentTts >> 8) & 4095, vol: this.sentTts >>> 20 };
+      }
+      if (ex.web_tts_count && ex.web_tts_count() !== this.sentSaid) {   // Felucca-TTS: what it said (ASCII; no
+        this.sentSaid = ex.web_tts_count();                             // TextDecoder in every worklet scope)
+        const b = new Uint8Array(mem, ex.web_tts_text(), 256);
+        let t = "";
+        for (let i = 0; i < b.length && b[i]; i++) t += String.fromCharCode(b[i]);
+        msg.said = t;
+      }
       const writes = ex.web_flash_writes_count();
       if (writes !== this.sentWrites) {               // a save is done within one main-loop pass: whole here
         this.sentWrites = writes;
         msg.sectors = storeSectors(new Uint8Array(mem, ex.web_nor(), ex.web_nor_size()));
       }
-      if (msg.leds || msg.fb || msg.sectors || msg.load !== undefined) this.port.postMessage(msg, transfer);
+      if (msg.leds || msg.fb || msg.sectors || msg.said || msg.tts || msg.load !== undefined) this.port.postMessage(msg, transfer);
     }
 
     // A click's down and up can arrive within one render quantum, but the FM-1's contacts never close for less than

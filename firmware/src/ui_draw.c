@@ -13,6 +13,9 @@ static void draw_menu(void);
 static int name_on(void);                              /* NAME (ui_name.c) */
 static uint64_t lock_held(void);                       /* parameter locks: the steps held on STEP (ui_input.c) */
 static void name_draw(void);
+#if FELUCCA_A11Y
+static void a11y_card(uint32_t c, const char *label, const char *val, const char *unit, int hot);   /* Felucca-TTS */
+#endif
 #include "ui_help.c"                                   /* 1.5: HELP's hints (draw_foot, ui_layer.c draw_layer) */
 
 /* --------------------------------------------------------- drawing --- */
@@ -659,6 +662,9 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
     uint32_t n, kn;
     int32_t kid = kc_tag(val, &kn);
     card_span_t sp = card_span;                         /* (#251: what the knob shows, this card only) */
+#if FELUCCA_A11Y
+    a11y_card(c, label, val, unit, hot);                /* Felucca-TTS: what the card says, to be spoken */
+#endif
     card_span.fn = 0;
     fmt_named = 0;                                      /* (params.c: a name, for this card only) */
     card_mot_next = 0;                                  /* (the same: MOTION, this card only) */

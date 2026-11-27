@@ -38,6 +38,9 @@ static __attribute__((noinline)) void uac_tap_q15(int32_t *out, uint32_t n)
 }
 #endif
 
+#if FELUCCA_A11Y
+static void a11y_mix(int32_t *out, uint32_t n);         /* Felucca-TTS: the speech (a11y.c) */
+#endif
 static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 -> 24 bit */
 {
     uint32_t i;
@@ -52,6 +55,9 @@ static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 
         for (i = 1; i < n; i += 2u)                     /* (MIX: fx.c mix_block took it) */
             scope_buf[scope_w++ & (SCOPE_N - 1u)] = (int16_t)out[2u * i];
     click_render(out, n);                               /* the metronome (click.c): the DAC only, not USB */
+#if FELUCCA_A11Y
+    a11y_mix(out, n);                                   /* Felucca-TTS: the spoken screen, the DAC only as the click */
+#endif
     for (i = 0; i < n; i++) {
         out[2u * i] *= 1 << OUT_SHIFT;
         out[2u * i + 1u] *= 1 << OUT_SHIFT;

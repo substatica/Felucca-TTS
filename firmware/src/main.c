@@ -141,6 +141,9 @@ static void fm1_main(void)
         fm1_cpu1_start();
     }
 #endif
+#if FELUCCA_A11Y
+    a11y_init();                                  /* Felucca-TTS: the speech, before the audio that plays it */
+#endif
     audio_init();
     usb_start();
 #if FELUCCA_UART
@@ -262,6 +265,9 @@ static void fm1_main(void)
         felucca_dbg.stage = 2;
         ui_leds();
         ui_draw();
+#if FELUCCA_A11Y
+        a11y_frame();                                 /* Felucca-TTS: what changed on the screen, spoken */
+#endif
         felucca_dbg.stage = 9;
         while (fm1_ms - m < 15u) {                               /* ~60 UI frames/s at most */
             ui_input();

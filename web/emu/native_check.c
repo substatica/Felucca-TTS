@@ -28,6 +28,7 @@ int main(int argc, char **argv)
         return 2;
     web_nor_erase();
     web_boot();
+    web_tts_on(0);                                /* Felucca-TTS: as emu_test.mjs, the music only */
     render(500);
     web_test_heavy();
     web_buttons(1u << B_PLAY);

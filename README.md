@@ -1,3 +1,50 @@
+# Felucca-TTS
+
+> **Unofficial fork.** Felucca-TTS is an independent, unofficial fork of
+> [Felucca](https://github.com/hugelton/Felucca). It is not made, endorsed or supported by Felucca's author or by
+> Hügelton Instruments. Please don't report Felucca-TTS problems to the Felucca project.
+
+Felucca-TTS adds speech to Felucca, for blind and low-vision musicians. The FM-1 says what is on its screen:
+
+- the screen's name when it changes, and the name and value of each control on it;
+- each value as you turn a knob;
+- menu rows, dialogs, name entry, track and sound changes, volume, tempo, octave, play and record, and live effects.
+
+**How to use it:** see **[manual.md](manual.md)** for every spoken feature and control, including the speech gesture
+(hold **HOME + SAVE**) that switches speech on or off and sets its speed and volume.
+
+**Status:** runs on a real FM-1 (release `v1.8.3-tts`), and is also tested in the browser emulator.
+
+## How it works
+
+The speech engine runs inside the firmware and plays through the FM-1's own speaker and headphone output. It is
+not sent over USB. It is deliberately tiny:
+
+- **[firmware/tts/](firmware/tts/)** is a self-contained, MIT-licensed speech engine written in C. It uses
+  letter-to-sound rules and a small formant synthesiser, has no dependencies, uses integer maths only, and is
+  portable to other instruments' firmware.
+- **[firmware/src/a11y.c](firmware/src/a11y.c)** is Felucca's side: a pronunciation dictionary, the hooks into the
+  screen, buttons and audio, and the settings developers can change.
+
+In the firmware the speech layer takes about 18.6 KB of flash (1.8 % of the FM-1's 1 MiB chip) and 2.5 KB of RAM.
+
+**For developers:** the gesture, knobs, boot announcement and saving are all `#define`s at the top of
+[a11y.c](firmware/src/a11y.c). Porting notes for the engine are in [firmware/tts/README.md](firmware/tts/README.md).
+
+## Building and installing
+
+- **Firmware:** as in [BUILDING.md](BUILDING.md), with a release name, for example
+  `./build.sh --release 1.8.3-tts`. This makes `build/felucca-1.8.3-tts.fwsc`.
+- **Local installer page:** run `python3 web/make_site.py build/felucca-1.8.3-tts.fwsc 1.8.3-tts build/site`, then
+  `python3 -m http.server -d build/site 8791`, and open `http://localhost:8791/webapp/installer/` in Chrome or Edge.
+  The installer can also return the FM-1 to the official firmware.
+- **Browser emulator:** see BUILDING.md under "Browser demo". The page has **Speech** controls under the panel: on
+  or off, say the screen again, speed and volume, and a transcript of what was said.
+- **Tests:** `tests/tts_test.c` (the engine) and `web/emu/tts_emu_test.mjs` (what the device says) run with
+  `tests/run_tests.sh`.
+
+---
+
 # Felucca
 
 [![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)

@@ -21,6 +21,12 @@ Four source files are ports and keep the licence of their originals:
 `firmware/src/fm6_core.c` (msfa, Apache-2.0) and `firmware/src/adpcm_dsp.c` (snes_spc, LGPL-2.1-or-later; built only
 with `FELUCCA_ADPCM=1`, not by default). The firmware built with them is GPL-3.0-only as a whole.
 
+Felucca-TTS's speech engine, `firmware/tts/` (`tts.c`, `announce.c` and their headers), with its generator
+`tools/gen_tts_rules.py` and its test `tests/tts_test.c`, is under the MIT licence, so that other firmware can take
+it. Its letter-to-sound rules are the NRL rules (US Naval Research Laboratory report 7948, 1976), which are in the
+public domain. Felucca's side of the speech, `firmware/src/a11y.c`, is GPL-3.0-only. The firmware built with them is
+GPL-3.0-only as a whole.
+
 Six engines and the code they share are under the MIT licence, not the GPL. They are
 Hügelton Instruments' own work and live in their own repository, Felucca-Engines
 (<https://github.com/hugelton/Felucca-Engines>), included here as the git submodule

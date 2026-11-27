@@ -38,6 +38,9 @@
 #ifndef FELUCCA_UART
 #define FELUCCA_UART 1           /* TRS MIDI IN on UART1 / PH8 */
 #endif
+#ifndef FELUCCA_A11Y
+#define FELUCCA_A11Y 1           /* Felucca-TTS: the screen spoken (a11y.c, firmware/tts) */
+#endif
 #ifndef FELUCCA_ID
 #define FELUCCA_ID "FM-1_900"    /* package identity (build.py: the .fwsc marker string) */
 #endif
@@ -134,4 +137,7 @@ static __attribute__((noinline)) int c1_wait(void) { return fm1_cpu1_wait(); }  
 #endif
 #include "keytouch.c"           /* 1.8 AFTERTOUCH: the keys' pressure (MPL-2.0, from fm1-base) */
 #include "master.c"              /* the MASTER pot (#137: read before the audio starts) */
+#if FELUCCA_A11Y
+#include "a11y.c"                /* Felucca-TTS: the screen spoken (firmware/tts, MIT) */
+#endif
 #include "main.c"
