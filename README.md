@@ -1,5 +1,9 @@
 # Felucca-TTS
 
+**[Install Felucca-TTS](https://substatica.github.io/Felucca-TTS/)** (web installer, Chrome or Edge) ·
+**[Try it in your browser](https://substatica.github.io/Felucca-TTS/webapp/try/)** ·
+**[Manual](manual.md)** · **[Releases](https://github.com/substatica/Felucca-TTS/releases)**
+
 > **Unofficial fork.** Felucca-TTS is an independent, unofficial fork of
 > [Felucca](https://github.com/hugelton/Felucca). It is not made, endorsed or supported by Felucca's author or by
 > Hügelton Instruments. Please don't report Felucca-TTS problems to the Felucca project.
