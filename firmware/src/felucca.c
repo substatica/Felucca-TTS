@@ -100,6 +100,10 @@ static __attribute__((noinline)) int c1_wait(void) { return fm1_cpu1_wait(); }  
 #include "fx.c"
 
 /* ------------------------------------------------- MIDI, sequencer --- */
+#if FELUCCA_A11Y
+#define SXQ 128u                 /* Felucca-TTS: the USB SysEx send queue holds a screen reader's longest SAY whole
+                                  * ((240 + 9) / 3 packets; a11y.c, announce.c): 256 B more RAM */
+#endif
 #include "../bsp/chip/usb.c"
 #if FELUCCA_UART
 #include "midi_uart.c"

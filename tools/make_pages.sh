@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Felucca-TTS contributors
 # Felucca-TTS: the install site (GitHub Pages), as Felucca's: web/make_site.py's installer, editor and package, plus
-# the browser emulator in webapp/try. Run it after the firmware and the emulator are built:
+# the browser emulator in webapp/try, and words/ (the FM-1 Screen Reader's words files, web/words). Run it after the firmware and the emulator are built:
 #   ./build.sh --release 1.8.3-tts          (or tools/build.py --release ..., as BUILDING.md)
 #   web/emu/build.sh
 #   tools/make_pages.sh 1.8.3-tts           -> build/site (serve it: python3 -m http.server -d build/site 8791)
@@ -22,6 +22,8 @@ if [ -f build/emu/felucca.wasm ]; then
 else
     echo "make_pages: no build/emu (web/emu/build.sh): the site has no emulator"
 fi
+mkdir -p build/site/words                       # the FM-1 Screen Reader's words files, every one (a device
+cp web/words/*.json build/site/words/            # in the wild links to the one it was built with: never remove one)
 touch build/site/.nojekyll                       # (Pages serves the files as they are)
 [ "$2" = "--publish" ] || exit 0
 

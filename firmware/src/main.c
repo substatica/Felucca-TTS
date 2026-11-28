@@ -230,6 +230,9 @@ static void fm1_main(void)
         }
 #if FELUCCA_OTA
         if (ed_service())                               /* OTA only for a held non-editor frame */
+#if FELUCCA_A11Y
+            if (!a11y_sysex())                          /* Felucca-TTS: a screen reader's frame, not OTA's */
+#endif
             ota_service();                              /* M-UPGRADE handshake */
         if (usb.ota_req) {                              /* M-UPGRADE upgrade command */
             usb.ota_req = 0;

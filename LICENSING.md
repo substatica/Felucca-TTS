@@ -24,8 +24,14 @@ with `FELUCCA_ADPCM=1`, not by default). The firmware built with them is GPL-3.0
 Felucca-TTS's speech engine, `firmware/tts/` (`tts.c`, `announce.c` and their headers), with its generator
 `tools/gen_tts_rules.py` and its test `tests/tts_test.c`, is under the MIT licence, so that other firmware can take
 it. Its letter-to-sound rules are the NRL rules (US Naval Research Laboratory report 7948, 1976), which are in the
-public domain. Felucca's side of the speech, `firmware/src/a11y.c`, is GPL-3.0-only. The firmware built with them is
-GPL-3.0-only as a whole.
+public domain. Felucca's side of the speech, `firmware/src/a11y.c`, and its words, `firmware/words.tsv` (with the
+words files made from it, `web/words/`), are GPL-3.0-only; `tools/gen_tts_words.py` is MIT. The firmware built with
+them is GPL-3.0-only as a whole.
+
+The FM-1 Screen Reader's firmware side, `firmware/src/announce.c` and `tools/gen_words.py`, is charlesvestal's
+(fm1-base, <https://github.com/charlesvestal/fm1-base>, `device/announce.c` and `tools/gen_words.py`, copied unchanged
+by fm1-reader's `tools/sync_announce.sh`), under the Mozilla Public License 2.0 (`SPDX-License-Identifier: MPL-2.0`;
+the licence's text in `LICENSES/MPL-2.0-felucca-bsp.txt`). The MPL files stay MPL-2.0 in the GPL-3.0-only firmware.
 
 Six engines and the code they share are under the MIT licence, not the GPL. They are
 Hügelton Instruments' own work and live in their own repository, Felucca-Engines

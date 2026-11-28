@@ -14,6 +14,9 @@ Felucca-TTS adds speech to Felucca, for blind and low-vision musicians. The FM-1
 - each value as you turn a knob;
 - menu rows, dialogs, name entry, track and sound changes, volume, tempo, octave, play and record, and live effects.
 
+It also works with the [FM-1 Screen Reader](https://charlesvestal.github.io/fm1-reader/) on a computer (a clearer
+voice, or your own screen reader), using the same list of words as the FM-1's own voice.
+
 **How to use it:** see **[manual.md](manual.md)** for every spoken feature and control, including the speech gesture
 (hold **HOME + SAVE**) that switches speech on or off and sets its speed and volume.
 
@@ -37,10 +40,17 @@ not sent over USB. It is deliberately tiny:
 - **[firmware/tts/](firmware/tts/)** is a self-contained, MIT-licensed speech engine written in C. It uses
   letter-to-sound rules and a small formant synthesiser, has no dependencies, uses integer maths only, and is
   portable to other instruments' firmware.
-- **[firmware/src/a11y.c](firmware/src/a11y.c)** is Felucca's side: a pronunciation dictionary, the hooks into the
-  screen, buttons and audio, and the settings developers can change.
+- **[firmware/src/a11y.c](firmware/src/a11y.c)** is Felucca's side: the hooks into the screen, buttons and audio,
+  and the settings developers can change.
+- **[firmware/words.tsv](firmware/words.tsv)** says how the screen's abbreviations are spoken. It is in the
+  [FM-1 Screen Reader](https://github.com/charlesvestal/fm1-reader)'s words-file format, and the build makes both
+  voices' lists from it: `web/words/<id>.json` for the reader (published in the site's `words/`) and the FM-1's own.
+- **[firmware/src/announce.c](firmware/src/announce.c)** is the FM-1 Screen Reader's shared firmware code
+  (MPL-2.0, from [fm1-base](https://github.com/charlesvestal/fm1-base), unchanged). It sends what is spoken to the
+  reader over USB-MIDI SysEx, only while a reader is connected.
 
-In the firmware the speech layer takes about 18.6 KB of flash (1.8 % of the FM-1's 1 MiB chip) and 2.5 KB of RAM.
+In the firmware the speech layer, with the FM-1 Screen Reader's part, takes about 21.6 KB of flash (2.1 % of the
+FM-1's 1 MiB chip) and 3.7 KB of RAM.
 
 **For developers:** the gesture, knobs, boot announcement and saving are all `#define`s at the top of
 [a11y.c](firmware/src/a11y.c). Porting notes for the engine are in [firmware/tts/README.md](firmware/tts/README.md).

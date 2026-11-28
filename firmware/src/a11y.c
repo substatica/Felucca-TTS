@@ -69,6 +69,14 @@
 #ifndef A11Y_SAVE_BYTE2_FREE
 #define A11Y_SAVE_BYTE2_FREE 1
 #endif
+/* ---- the FM-1 Screen Reader (github.com/charlesvestal/fm1-reader): A11Y_READER 1 (the default) sends what is
+ * spoken to a reader on the computer too, over USB-MIDI SysEx (its page speaks it with its own voice, or hands it to
+ * the computer's screen reader), whether this voice is on or off. Its shared code is firmware/src/announce.c
+ * (fm1-base's device/announce.c, MPL-2.0; copied by fm1-reader's tools/sync_announce.sh, not edited here); the words
+ * it links to are firmware/words.tsv's, the list this voice says them with. Silent until a reader says HELLO. */
+#ifndef A11Y_READER
+#define A11Y_READER 1
+#endif
 #define A11Y_FALLBACK_MS 400u                  /* a button let go that changed nothing spoken: its name after this */
 
 /* ---- at power-on, as the UI first shows (after the splash): the firmware's name, then (A11Y_BOOT_VERSION 1) its
@@ -83,12 +91,53 @@
 
 #define ANN_SLOTS 12u                          /* 0..3 the cards, 4 MENU's row, 5 6 NAME, 7 the track and its sound,
                                                 * 8 MASTER, 9 the tempo, 10 the octave, 11 PLAY / REC */
-#define ANN_SPEAK(text, flush) a11y_speak(text, flush)
-static void a11y_speak(const char *text, int flush);
+#define ANN_SPEAK(text, flush) a11y_speak(text, flush, a11y_on)
+static uint8_t a11y_on = 1;
+static void a11y_speak(const char *text, int flush, int voice);
 #include "../tts/tts.c"
 #include "../tts/announce.c"
+#if A11Y_READER
+#ifndef ANN_NAME
+#define ANN_NAME "Felucca-TTS " FELUCCA_VERSION   /* the reader shows the firmware and its version */
+#endif
+#include "ann_words.h"                         /* ANN_WORDS_URL: build/gen, from firmware/words.tsv (gen_words.py) */
+#include "announce.c"                          /* fm1-base's: ann_frame, ann_tick, ann_say, ann_on, ann_where */
+#if FELUCCA_OTA
+static int ann_wire_send(const uint8_t *p, uint32_t n)   /* never waits: no room (nobody reading), not sent */
+{
+    if (!usb.config || usb.suspended || SXQ - (so_w - so_r) < (n + 2u) / 3u)
+        return -1;
+    return ota_wire_send(p, n);
+}
+#endif
+#else
+#define ann_on() 0
+#define ann_where() 0
+#define ann_tick(now) ((void)(now))
+#endif
 
-static uint8_t a11y_on = 1;
+#if FELUCCA_OTA
+/* main.c's loop, a SysEx frame editor.c left (not the editor's): a screen reader's is taken here (1), else OTA's */
+static int a11y_sysex(void)
+{
+#if A11Y_READER
+    const uint8_t *p;
+    uint8_t f[8];
+    uint32_t n, i;
+    if (!ota_frame_get(&p, &n) || n < 4u || p[0] != ANN_H0 || p[1] != ANN_H1 || p[2] != ANN_H2)
+        return 0;
+    for (i = 0; i < n && i < sizeof f; i++)    /* (its few bytes: the frame buffer freed before the answer, as
+                                                * editor.c does) */
+        f[i] = p[i];
+    ota_frame_done();
+    ann_frame(f, i, fm1_ms);
+    return 1;
+#else
+    return 0;
+#endif
+}
+#endif
+
 static uint8_t a11y_boot;                      /* the boot announcement: 1 to say, 2 being said (the screens wait) */
 static char a11y_boot_text[96];
 static int32_t a11y_rate = A11Y_RATE_DEF;
@@ -96,52 +145,16 @@ static int32_t a11y_vol = A11Y_VOL_DEF;        /* % of the speech's level, after
 static char a11y_last[256];                    /* the last thing said (the browser demo shows it) */
 static uint32_t a11y_count;
 
-/* the labels, values and units of Felucca's screens, as words (keys in capitals; tts.c matches a whole token first,
- * then each run of letters: "OP2" is OP + 2) */
-static const char *const A11Y_DICT[] = {
-    /* parameters */
-    "ACC", "accent", "ALG", "algorithm", "ALGO", "algorithm", "AMT", "amount", "AMP", "amp", "AT", "aftertouch",
-    "ATK", "attack", "BRIT", "brightness", "BRTH", "breath", "CHO", "chorus", "CHOR", "chorus", "CHRD", "chord",
-    "CLK", "clock", "COLR", "color", "CRSH", "crush", "CUT", "cutoff", "DCAY", "decay", "DCY", "decay", "DEC", "decay",
-    "DECY", "decay", "DENS", "density", "DEST", "destination", "DST", "distortion", "DST1", "destination 1", "DST2", "destination 2",
-    "DST3", "destination 3", "DST4", "destination 4", "ATDST", "aftertouch destination", "DIV", "division", "DLY", "delay",
-    "DRFT", "drift", "DRV", "drive", "DTN", "detune", "DTUN", "detune", "ENV", "envelope", "ENG", "engine",
-    "EXC", "excite", "EXPR", "expression", "FAV", "favorite", "FB", "feedback", "FDBK", "feedback", "FLANG", "flanger",
-    "FLT", "filter", "FREQ", "frequency", "FX", "effects", "GLO", "global", "HARM", "harmonic", "INST", "instrument",
-    "KTR", "key track", "LEG", "legato", "LEN", "length", "LFO", "L F O", "LVL", "level", "MLVL", "mod level",
-    "MODW", "mod wheel", "MRAT", "mod ratio", "NOIS", "noise", "OP", "operator", "PHASR", "phaser", "PHYS", "physical",
-    "PIT", "pitch", "PROB", "probability", "PTCH", "pitch", "PW", "pulse width", "QNTZ", "quantize", "RAND", "random",
-    "RND", "random", "RATCH", "ratchet", "REL", "release", "REPS", "repeats", "RES", "resonance", "REV", "reverb",
-    "ROT", "rotate", "ROTR", "rotor", "SCL", "scale", "SEC", "section", "SEQ", "sequencer", "SHP", "shape",
-    "SPRD", "spread", "SRC", "source", "SR", "sample rate", "STRC", "structure", "STUT", "stutter", "SUS", "sustain",
-    "SWNG", "swing", "SWP", "sweep", "SYMP", "sympathetic", "SYNC", "sink", "TRK", "track", "VEL", "velocity",
-    "VIB", "vibrato", "VMOD", "V mod", "VOIC", "voicing", "VOWL", "vowel", "LOFI", "low fi", "SLCR", "slicer",
-    "SQNT", "quantize", "ITYPE", "insert type", "FTYPE", "filter type", "ESYNC", "envelope sync", "MIDI", "middy",
-    "PAT", "pattern", "REC", "record", "OCT", "octave", "OCT+", "octave up", "OCT-", "octave down", "NO.", "number",
-    /* values */
-    "--", "none", "-", "none", "DN", "down", "UPDN", "up down", "ORD", "order", "SQR", "square", "TRI", "triangle",
-    "SIN", "sine", "S&H", "sample and hold", "BI", "bipolar", "UNI", "unison", "LP", "low pass", "BP", "band pass",
-    "HP", "high pass", "CHR", "chromatic", "MAJ", "major", "MIN", "minor", "DOR", "dorian", "PEN", "pentatonic",
-    "MPEN", "minor pentatonic", "MAJ7", "major 7", "MIN7", "minor 7", "DOM7", "dominant 7", "DIA3", "diatonic 3",
-    "DIA7", "diatonic 7", "SUS4", "suspended 4", "POW", "power", "INV1", "inversion 1", "INV2", "inversion 2",
-    "+OCT", "plus octave", "INT", "internal", "C#", "C sharp", "D#", "D sharp", "F#", "F sharp", "G#", "G sharp",
-    "A#", "A sharp", "T1", "track 1", "T2", "track 2", "T3", "track 3", "T4", "track 4", "X", "times",
-    "1/1", "whole", "1/2", "half", "1/4", "quarter", "1/8", "eighth", "1/16", "sixteenth", "1/32", "thirty second",
-    "1/64", "sixty fourth", "1/1D", "dotted whole", "1/2D", "dotted half", "1/4D", "dotted quarter",
-    "1/8D", "dotted eighth", "1/16D", "dotted sixteenth", "1/32D", "dotted thirty second", "1/64D", "dotted sixty fourth",
-    "1/1T", "whole triplet", "1/2T", "half triplet", "1/4T", "quarter triplet", "1/8T", "eighth triplet",
-    "1/16T", "sixteenth triplet", "1/32T", "thirty second triplet", "1/64T", "sixty fourth triplet",
-    "8T", "eighth triplet", "16T", "sixteenth triplet", "32T", "thirty second triplet", "BAR", "bar", "BARS", "bars",
-    /* units */
-    "MS", "milliseconds", "S", "seconds", "HZ", "hertz", "KHZ", "kilohertz", "DB", "decibels", "ST", "semitones",
-    "CT", "cents", "BPM", "B P M", "USB", "U S B", "TRS", "T R S", "CC", "C C",
-    0};
+/* how the screen's words are said: firmware/words.tsv (the FM-1 Screen Reader's words file, and this voice's),
+ * built into build/gen/tts_words.h (tools/gen_words.py, then tools/gen_tts_words.py) */
+#include "tts_words.h"
 
 /* "3/7" -> "3 of 7", "/6" -> "of 6" (not a note value the dictionary says: "1/16"; pages: always, "ENV 1/2" is
  * page 1 of 2), "5 MIN" -> "5 minutes" */
 static void a11y_text(char *d, const char *s, uint32_t cap, int pages)
 {
-    uint32_t n = 0;
+    uint32_t n = 0, w, nl[3];
+    const char *nb[3];
     int prev_num = 0;
     while (*s && n + 1u < cap) {
         const char *e = s;
@@ -152,7 +165,14 @@ static void a11y_text(char *d, const char *s, uint32_t cap, int pages)
         if (prev_num && len == 3u && s[0] == 'M' && s[1] == 'I' && s[2] == 'N') {
             str_cpy(d + n, "MINUTES", cap - n);
             n = str_len(d);
-        } else if (!pages && ts_lookup(s, len)) {
+        } else if (len && *s == '-' && (len == 1u || (len == 2u && s[1] == '-'))) {
+            str_cpy(d + n, "NONE", cap - n);           /* ("--", "-": a value not set; the words list starts at a
+                                                        * letter or a digit, as the reader's) */
+            n = str_len(d);
+        } else if (len == 4u && s[0] == '+' && s[1] == 'O' && s[2] == 'C' && s[3] == 'T') {
+            str_cpy(d + n, "PLUS OCT", cap - n);
+            n = str_len(d);
+        } else if (!pages && (ts_entry(s, &w, nb, nl), w == len)) {
             while (s < e && n + 1u < cap)
                 d[n++] = *s++;
         } else {
@@ -175,19 +195,37 @@ static void a11y_text(char *d, const char *s, uint32_t cap, int pages)
     d[n] = 0;
 }
 
-static void a11y_speak(const char *text, int flush)
+/* text said: by this voice (voice: 1; announce.c's own: while the speech is on) and to a listening screen reader
+ * (flush: it cuts off what the reader is saying) */
+static void a11y_speak(const char *text, int flush, int voice)
 {
-    if (text[0]) {                             /* ("": a flush only, ann_mute) */
+    if (text[0] && (voice || ann_on())) {     /* ("": a flush only, ann_mute) */
         str_cpy(a11y_last, text, sizeof a11y_last);
         a11y_count++;
     }
-    tts_say(text, flush);
+    if (voice || !text[0])
+        tts_say(text, flush);
+#if A11Y_READER
+    if (text[0] && ann_on()) {                 /* (the brackets of "[FX] HOLD" out: this voice skips them, and a
+                                                * reader would read them out) */
+        static char r[ANN_MAX + 1];
+        uint32_t n = 0;
+        for (; *text && n < ANN_MAX; text++)
+            if (*text != '[' && *text != ']')
+                r[n++] = *text;
+        r[n] = 0;
+        ann_say(r, 0, flush ? ANN_NOW : 0u);
+    }
+#endif
 }
+
+/* the screens spoken at all: by this voice, or to a screen reader */
+static int a11y_live(void) { return a11y_on || ann_on(); }
 
 static void a11y_init(void)
 {
     tts_init();
-    tts_dict(A11Y_DICT);
+    tts_dict(TTS_WORDS);
 #if A11Y_SAVE
     {   /* the saved state (settings are loaded before: main.c settings_init) */
         uint32_t v = A11Y_SAVE_BYTE, code = v >> 2;
@@ -251,7 +289,7 @@ static void a11y_set(int on, int say)
     a11y_on = (uint8_t)(on != 0);
     ann_mute(!a11y_on);
     if (say)
-        a11y_speak(a11y_on ? "SPEECH ON" : "SPEECH OFF", 1);
+        a11y_speak(a11y_on ? "SPEECH ON" : "SPEECH OFF", 1, 1);
     a11y_store();
 }
 
@@ -287,7 +325,7 @@ static void a11y_input(void)
         a11y_vol = a11y_vol < A11Y_VOL_MIN ? A11Y_VOL_MIN : a11y_vol > A11Y_VOL_MAX ? A11Y_VOL_MAX : a11y_vol;
         a11y_store();
         fmt_int(t + 14, a11y_vol);
-        a11y_speak(t, 1);
+        a11y_speak(t, 1, 1);
         a11y_g.turned = 1;
     }
     if ((s = panel_enc(A11Y_RATE_KNOB)) != 0) {        /* the speed: said at once, at the new speed */
@@ -297,7 +335,7 @@ static void a11y_input(void)
         tts_voice((uint32_t)a11y_rate, 0, 256);
         a11y_store();
         fmt_int(t + 6, a11y_rate);
-        a11y_speak(t, 1);
+        a11y_speak(t, 1, 1);
         a11y_g.turned = 1;
     }
     for (b = 0; b < NB; b++)
@@ -319,7 +357,7 @@ static void a11y_input(void)
 static void a11y_card(uint32_t c, const char *label, const char *val, const char *unit, int hot)
 {
     char v[28], u[24], l[16];
-    if (!a11y_on || c > 3u)
+    if (!a11y_live() || c > 3u)
         return;
     a11y_text(v, val, sizeof v, 0);
     a11y_text(u, str_eq(unit, label) ? "" : unit, sizeof u, 0);
@@ -340,8 +378,15 @@ static void a11y_card(uint32_t c, const char *label, const char *val, const char
 static void a11y_frame(void)
 {
     char s[48], b[40];
-    if (!a11y_on)
+    int live;
+    ann_tick(fm1_ms);                          /* (a screen reader not heard for 5 s: gone) */
+    live = a11y_live();
+    if (an_st.mute == (uint8_t)live)           /* announce.c quiet while neither this voice nor a reader listens */
+        ann_mute(!live);
+    if (!live)
         return;
+    if (ann_where())                           /* a reader asks for the whole screen (and a new one gets it) */
+        ann_repeat();
     s[0] = 0;
     if (ui.uboot) {
         str_cpy(s, "UPDATE MODE", sizeof s);
@@ -443,7 +488,7 @@ static void a11y_frame(void)
         static uint32_t boot_btn;
         uint32_t down = a11y_down();
         if (a11y_boot == 1u) {
-            a11y_speak(a11y_boot_text, 1);
+            a11y_speak(a11y_boot_text, 1, 1);
             a11y_boot = 2;
             boot_btn = down;
         } else if (a11y_boot == 2u && ((down & ~boot_btn) || !tts_busy())) {
@@ -452,7 +497,7 @@ static void a11y_frame(void)
         boot_btn = down;
     }
     if (!a11y_boot)
-        ann_frame(fm1_ms);
+        ann_update(fm1_ms);
     {   /* the FX layer's live effects (perform.c): an effect's name as its key turns it on ("TAPE STOP"), a black key's
          * mute ("MUTE T1"); with FX LATCH also as one goes off ("TAPE STOP OFF": held, letting the key go says it).
          * Said at once, over anything else: a performance does not wait */
@@ -477,7 +522,7 @@ static void a11y_frame(void)
             }
         }
         if (t[0])
-            a11y_speak(t, 1);
+            a11y_speak(t, 1, a11y_on);
         was = on;
     }
     {   /* the tracks' mutes (GLO's black keys, C4 all on, MIDI ..; not when a knob just turned one: MIXER's MUTE card
@@ -516,7 +561,7 @@ static void a11y_frame(void)
             str_cpy(t + str_len(t), t[0] ? ", FILL" : "FILL", sizeof t - str_len(t));
         fill = seq_fill;
         if (t[0])
-            a11y_speak(t, 1);
+            a11y_speak(t, 1, a11y_on);
     }
     {   /* a button whose press said nothing (HOME on HOME, OCT+ at +3, a page button on its page ..): its name, once it
          * is let go and nothing else was said */
@@ -542,7 +587,7 @@ static void a11y_frame(void)
                 t = fm1_ms;
             } else if (fm1_ms - t >= A11Y_FALLBACK_MS) {
                 pend = 0;
-                a11y_speak(B_NAME[btn], 1);
+                a11y_speak(B_NAME[btn], 1, a11y_on);
             }
         }
     }

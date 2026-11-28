@@ -520,3 +520,24 @@ EXPORT uint32_t web_screen_draws(void) { return web_draws; }
 EXPORT uint32_t web_now_ms(void) { return fm1_ms; }
 EXPORT uint32_t web_playing(void) { return song.playing; }
 EXPORT uint32_t web_sample_rate(void) { return FS; }
+
+/* Felucca-TTS: the FM-1 Screen Reader (a11y.c, announce.c), the USB SysEx as a reader sees it: web_sr_in() takes one
+ * frame from a reader (the bytes between F0 and F7: 7D 53 52 cmd ..), web_sr_out() / web_sr_len() give the device's
+ * frames since the last web_sr_clear() (whole F0..F7 messages, one after another; a full buffer drops the rest, as a
+ * full USB queue does) */
+static uint8_t web_sr_buf[8192], web_sr_inb[64];
+static uint32_t web_sr_n;
+static int ann_wire_send(const uint8_t *p, uint32_t n)
+{
+    uint32_t i;
+    if (web_sr_n + n > sizeof web_sr_buf)
+        return -1;
+    for (i = 0; i < n; i++)
+        web_sr_buf[web_sr_n++] = p[i];
+    return 0;
+}
+EXPORT uint8_t *web_sr_inbuf(void) { return web_sr_inb; }
+EXPORT uint32_t web_sr_in(uint32_t n) { return (uint32_t)ann_frame(web_sr_inb, n > sizeof web_sr_inb ? sizeof web_sr_inb : n, fm1_ms); }
+EXPORT const uint8_t *web_sr_out(void) { return web_sr_buf; }
+EXPORT uint32_t web_sr_len(void) { return web_sr_n; }
+EXPORT void web_sr_clear(void) { web_sr_n = 0; }

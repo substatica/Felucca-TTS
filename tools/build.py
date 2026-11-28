@@ -117,6 +117,14 @@ def generate():
             failed.append(c[0].name)
     if failed:
         raise SystemExit(f"build: {', '.join(failed)} failed")
+    # Felucca-TTS: the screen's words (firmware/words.tsv) -> the FM-1 Screen Reader's words file (web/words/<id>.json,
+    # published with the site) and its link (ann_words.h); then the same list for the FM-1's own voice (tts_words.h)
+    for c in ([tools / "gen_words.py", SRC / "firmware" / "words.tsv", SRC / "web" / "words", GEN / "ann_words.h"],
+              [tools / "gen_tts_words.py", GEN / "ann_words.h", SRC / "web" / "words", GEN / "tts_words.h"]):
+        r = subprocess.run([sys.executable, *map(str, c)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        sys.stdout.write(r.stdout)
+        if r.returncode:
+            raise SystemExit(f"build: {c[0].name} failed")
 
 
 # ---- update loader

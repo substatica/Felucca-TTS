@@ -10,6 +10,9 @@
 #endif
 #define TS_FRAME (TTS_RATE / 100u)   /* a frame: 10 ms, the parameters' step */
 #define TS_MAXPH 200u                /* phonemes of one tts_say */
+#ifndef TS_XN
+#define TS_XN 400u                   /* one tts_say's text, the words list's words put in */
+#endif
 
 /* ------------------------------------------------------------ phonemes --- */
 /* The rules' phonemes (tools/gen_tts_rules.py PH), then the pauses and the segments the stops, affricates and
@@ -411,19 +414,100 @@ static void ts_rules(ts_buf_t *b, const char *w, int32_t len)
     }
 }
 
-static const char *ts_lookup(const char *s, uint32_t n)   /* the dictionary's replacement of s[0..n), or 0 */
+/* the words list (tts_dict), as the FM-1 Screen Reader reads a words file (fm1-reader web/words.js): at the start of
+ * a word, every entry; it matches whole words, capitals or not; "#" takes a number (a sign, digits, a decimal point),
+ * "*" a word, dropped; the longest match wins, the earlier one when two match as much */
+static int ts_an(int c) { return ts_alpha(c) || ts_digit(c); }
+static uint32_t ts_match(const char *s, const char *k, const char **nb, uint32_t *nl)   /* matched at s, 0: none */
 {
-    const char *const *d = ts_dict_p;
-    if (!d)
-        return 0;
-    for (; d[0]; d += 2) {
-        uint32_t i = 0;
-        while (i < n && d[0][i] && ts_up(s[i]) == d[0][i])
-            i++;
-        if (i == n && !d[0][n])
-            return d[1];
+    const char *p = s, *b;
+    uint32_t nn = 0;
+    for (; *k; k++) {
+        b = p;
+        if (*k == '#') {
+            if (*p == '-' || *p == '+')
+                p++;
+            while (ts_digit(*p) || (*p == '.' && ts_digit(p[1])))
+                p++;
+            if (p == b || !ts_digit(p[-1]))
+                return 0;
+            if (nn < 3u) {
+                nb[nn] = b;
+                nl[nn++] = (uint32_t)(p - b);
+            }
+        } else if (*k == '*') {
+            while (ts_an(*p))
+                p++;
+            if (p == b)
+                return 0;
+        } else if (*p && ts_up(*p) == ts_up(*k)) {
+            p++;
+        } else {
+            return 0;
+        }
     }
-    return 0;
+    return ts_an(*p) && ts_an(p[-1]) ? 0u : (uint32_t)(p - s);   /* (whole: not the start of a longer word) */
+}
+static const char *ts_entry(const char *s, uint32_t *len, const char **nb, uint32_t *nl)   /* the best: its words */
+{
+    const char *const *d = ts_dict_p, *said = 0;
+    const char *b[3];
+    uint32_t l[3], m, best = 0, i;
+    for (; d && d[0]; d += 2)
+        if ((m = ts_match(s, d[0], b, l)) > best) {
+            best = m;
+            said = d[1];
+            for (i = 0; i < 3u; i++)
+                nb[i] = b[i], nl[i] = l[i];
+        }
+    *len = best;
+    return said;
+}
+
+/* text -> ts_x: the words list's words put in; C#3: C sharp 3, x2: 2 times (as the reader) */
+static char ts_x[TS_XN];
+static void ts_expand(const char *s)
+{
+    const char *s0 = s, *said, *nb[3] = {0, 0, 0};
+    uint32_t n = 0, len, nl[3] = {0, 0, 0}, k, i;
+#define TS_X(c) (n + 1u < TS_XN ? (void)(ts_x[n++] = (char)(c)) : (void)0)
+    while (*s) {
+        if ((s == s0 || !ts_an(s[-1])) && ts_an(*s)) {
+            if ((said = ts_entry(s, &len, nb, nl)) != 0) {
+                for (k = 0; *said; said++) {                   /* its words, "#": the numbers it took */
+                    if (*said != '#')
+                        TS_X(*said);
+                    else if (k < 3u)
+                        for (i = 0; i < nl[k]; i++) TS_X(nb[k][i]);
+                    k += *said == '#';
+                }
+                s += len;
+                continue;
+            }
+            if (*s >= 'A' && *s <= 'G' && s[1] == '#') {           /* C#3: C sharp 3 */
+                const char *w = " SHARP ";
+                TS_X(*s);
+                while (*w) TS_X(*w++);
+                s += 2;
+                continue;
+            }
+            if (*s == 'x' && ts_digit(s[1])) {                     /* x2: 2 times */
+                const char *e = s + 1;
+                while (ts_digit(*e))
+                    e++;
+                if (!ts_an(*e)) {
+                    const char *w = e - s == 2 && s[1] == '1' ? " TIME" : " TIMES";
+                    for (s++; s < e; s++) TS_X(*s);
+                    while (*w) TS_X(*w++);
+                    continue;
+                }
+            }
+        }
+        TS_X(*s);
+        s++;
+    }
+    ts_x[n] = 0;
+#undef TS_X
 }
 
 static void ts_number(ts_buf_t *b, uint32_t v)         /* 0..9999 */
@@ -454,16 +538,10 @@ static void ts_number(ts_buf_t *b, uint32_t v)         /* 0..9999 */
     ts_gap(b, ' ');
 }
 
-static void ts_text(ts_buf_t *b, const char *s, uint32_t depth);
-static void ts_word(ts_buf_t *b, const char *s, uint32_t n, uint32_t depth)   /* a run of letters */
+static void ts_word(ts_buf_t *b, const char *s, uint32_t n)   /* a run of letters */
 {
     char w[34];
     uint32_t i, k, vowels = 0;
-    const char *rep = depth < 2u ? ts_lookup(s, n) : 0;
-    if (rep) {
-        ts_text(b, rep, depth + 1u);
-        return;
-    }
     w[0] = ' ';
     for (i = k = 0; i < n && k < 31u; i++)             /* (apostrophes out: "DON'T" is DONT) */
         if (ts_alpha(s[i])) {
@@ -482,30 +560,23 @@ static void ts_word(ts_buf_t *b, const char *s, uint32_t n, uint32_t depth)   /*
     ts_rules(b, w, (int32_t)n + 2);
     ts_gap(b, ' ');
 }
-static void ts_text(ts_buf_t *b, const char *s, uint32_t depth)
+static void ts_text(ts_buf_t *b, const char *s)
 {
     while (*s) {
-        const char *t, *e, *rep;
+        const char *t, *e;
         while (*s == ' ' || *s == '[' || *s == ']' || *s == '\t' || *s == '\n')
             s++;
         if (!*s)
             break;
         for (e = s; *e && *e != ' ' && *e != '[' && *e != ']' && *e != '\t' && *e != '\n'; e++)
             ;
-        rep = depth < 2u ? ts_lookup(s, (uint32_t)(e - s)) : 0;
-        if (rep) {                                     /* the whole token: "1/16", "OCT+" */
-            ts_text(b, rep, depth + 1u);
-            ts_gap(b, ' ');
-            s = e;
-            continue;
-        }
         for (t = s; t < e;) {
             char c = *t;
             if (ts_alpha(c)) {
                 const char *w = t;
                 while (t < e && (ts_alpha(*t) || *t == '\''))
                     t++;
-                ts_word(b, w, (uint32_t)(t - w), depth);
+                ts_word(b, w, (uint32_t)(t - w));
             } else if (ts_digit(c)) {
                 uint32_t v = 0, nd = 0;
                 const char *d = t;
@@ -563,7 +634,8 @@ int tts_say(const char *text, int flush)
     ts_buf_t b;
     uint32_t i, total = 0, t = 0, w, r, room, word_start = 1, ok = 1;
     b.n = 0;
-    ts_text(&b, text, 0);
+    ts_expand(text);
+    ts_text(&b, ts_x);
     for (i = 0; i < b.n; i++) {                        /* the length, for the pitch's fall over it */
         uint32_t p = ts_idx(b.p[i]);
         for (;;) {

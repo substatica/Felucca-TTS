@@ -190,5 +190,54 @@ check("  back on: the screen again", s.length === 1 && /^LFO 1 OF \d/.test(s[0])
   check("MOD page: DST said as DEST (destination)", s.length >= 1 && /^MOD \d+ OF \d+, SLOT .*, DEST /.test(s.at(-1)), s);
 }
 
+{ // the FM-1 Screen Reader (fm1-reader PROTOCOL.md): SysEx F0 7D 53 52 cmd .. F7, the device silent until a HELLO
+  const frames = () => {                                          // the device's frames since the last clear
+    const b = new Uint8Array(mem.buffer, ex.web_sr_out(), ex.web_sr_len()).slice(), out = [];
+    for (let i = 0; i < b.length;) { const e = b.indexOf(0xF7, i); out.push(b.slice(i, e + 1)); i = e + 1; }
+    ex.web_sr_clear();
+    return out;
+  };
+  const says = () => frames().filter((f) => f[4] === 16).map((f) => ({ flags: f[5], text: String.fromCharCode(...f.slice(6, -1)) }));
+  const send = (...bytes) => { new Uint8Array(mem.buffer, ex.web_sr_inbuf(), bytes.length).set(bytes); return ex.web_sr_in(bytes.length); };
+  const hello = () => send(0x7D, 0x53, 0x52, 1, 1);
+  const quiet = () => { for (let i = 0; i < 30 && ex.web_tts_busy(); i++) render(300); };
+  render(1500); quiet(); ex.web_sr_clear();
+  turn(EN.K1, 2);
+  check("reader: nothing sent before a HELLO", ex.web_sr_len() === 0, ex.web_sr_len());
+  check("reader: an editor's or the update's frame is not taken", send(0x00, 0x22, 0x24, 1) === 0);
+  hello();
+  let f = frames();
+  const h = f.find((x) => x[4] === 1), parts = h ? String.fromCharCode(...h.slice(6, -1)).split("\0") : [];
+  check("reader: HELLO answered: its name and version, and its words file's link",
+        h && h[5] === 1 && /^Felucca-TTS v?\d/.test(parts[0]) && /^https:\/\/substatica\.github\.io\/Felucca-TTS\/words\/[0-9a-f]{10}\.json$/.test(parts[1]), parts);
+  const id = (parts[1] || "").split("/").pop();
+  check("  the words file is in web/words (published with the site)", fs.existsSync(`web/words/${id}`), id);
+  render(400); hello();
+  let s2 = says();
+  check("  a new reader gets the whole screen first, cutting off (NOW)", s2.length >= 1 && /^[A-Z].* OF \d+, /.test(s2.at(-1).text) && s2.at(-1).flags & 1, s2);
+  turn(EN.K2, 2); hello();
+  s2 = says();
+  check("reader: a knob turned: its name and value, as said here", s2.length >= 1 && s2.at(-1).text === said.at(-1) && s2.at(-1).flags & 1, { s2, said: said.at(-1) });
+  send(0x7D, 0x53, 0x52, 3); render(300); hello();
+  s2 = says();
+  check("reader: WHERE: the whole screen again", s2.length >= 1 && / OF \d+, /.test(s2.at(-1).text), s2);
+  ex.web_tts_on(0); render(300); quiet(); ex.web_sr_clear(); peak = 0; hello();
+  turn(EN.K1, -2); hello();
+  s2 = says();
+  check("reader: the FM-1's own voice off: the reader still told", s2.length >= 1 && /^\S+ /.test(s2.at(-1).text), s2);
+  render(1500);
+  check("  and the FM-1 itself silent", peak === 0, peak);
+  for (let i = 0; i < 4; i++) { render(1500); hello(); }           // (kept listening: a HELLO every 1.5 s)
+  ex.web_sr_clear();
+  render(5500);                                                   // (no HELLO for 5 s: the reader is gone)
+  turn(EN.K1, 2);
+  check("reader: not heard from for 5 s: nothing more sent", says().length === 0);
+  hello(); render(400); hello(); ex.web_sr_clear();
+  send(0x7D, 0x53, 0x52, 2);                                      // BYE
+  turn(EN.K1, -2);
+  check("reader: BYE: nothing more sent", says().length === 0);
+  ex.web_tts_on(1); render(300); quiet();
+}
+
 console.log(fails ? `tts: ${fails} FAILED` : "tts: all ok");
 process.exit(fails ? 1 : 0);

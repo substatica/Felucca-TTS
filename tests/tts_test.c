@@ -10,16 +10,37 @@
 #include "../firmware/tts/tts.c"
 
 static int fails;
-static void expect_ph(const char *text, const char *want)
+static const char *ph(const char *text, char *out)     /* text -> phonemes, as tts_say makes them */
 {
     ts_buf_t b;
     b.n = 0;
-    ts_text(&b, text, 0);
+    ts_expand(text);
+    ts_text(&b, ts_x);
     while (b.n && b.p[b.n - 1u] == ' ')
         b.n--;
-    b.p[b.n] = 0;
-    if (strcmp(b.p, want)) {
-        printf("FAIL phonemes %-12s got '%s' want '%s'\n", text, b.p, want);
+    memcpy(out, b.p, b.n);
+    out[b.n] = 0;
+    return out;
+}
+static void expect_ph(const char *text, const char *want)
+{
+    char g[TS_MAXPH + 1];
+    if (strcmp(ph(text, g), want)) {
+        printf("FAIL phonemes %-12s got '%s' want '%s'\n", text, g, want);
+        fails++;
+    }
+}
+/* the words list, read as the FM-1 Screen Reader reads a words file: text said as plain is (same 0: is not) */
+static void expect_said(const char *text, const char *plain, int same)
+{
+    char g[TS_MAXPH + 1], w[TS_MAXPH + 1];
+    const char *const *d = ts_dict_p;
+    ph(text, g);
+    ts_dict_p = 0;
+    ph(plain, w);
+    ts_dict_p = d;
+    if ((strcmp(g, w) == 0) != same) {
+        printf("FAIL words %-16s '%s' %s '%s' ('%s')\n", text, g, same ? "!=" : "==", w, plain);
         fails++;
     }
 }
@@ -63,7 +84,9 @@ static uint32_t say(const char *text, uint32_t rate, int32_t *peak, double *rms)
 
 int main(int argc, char **argv)
 {
-    static const char *const DICT[] = {"ATK", "attack", "1/16", "sixteenth", "LFO", "L F O", 0};
+    static const char *const DICT[] = {"ATK", "attack", "1/16", "sixteenth", "LFO", "L F O", "T#", "track #",
+                                       "MIDI CH #", "MIDI channel #", "MIDI", "middy", "NEW LINE *", "new line",
+                                       "LEN # TO #", "length # to #", "OCT+", "octave up", "OCT", "octave", 0};
     static const char *const SAY[] = {"Home", "Attack 64", "Envelope 2 of 2. Cutoff, 1 2 7.", "Felucca speaks",
                                       "decay release sustain resonance", "minus 12 plus 0.4 percent 50%",
                                       "LFO rate 1/16", "Track 2, FM6, Glass Bells", "the quick brown fox jumps over the lazy dog",
@@ -89,6 +112,21 @@ int main(int argc, char **argv)
     expect_ph("1/16", "sIkstinT");
     expect_ph("BPM", "bi pi Em");
     expect_ph("a, b.", "e,bi.");
+    /* the words list (an FM-1 Screen Reader words file's rules) */
+    expect_said("atk", "attack", 1);                          /* capitals or not */
+    expect_said("ATK2", "attack 2", 0);                       /* whole words only */
+    expect_said("T2 LEVEL", "track 2 level", 1);              /* "#": a number, said */
+    expect_said("T-1", "track -1", 1);                        /* (with its sign) */
+    expect_said("T", "track", 0);                             /* "#" needs one */
+    expect_said("MIDI CH 3", "MIDI channel 3", 1);            /* the longest match */
+    expect_said("MIDI", "middy", 1);
+    expect_said("NEW LINE FOO", "new line", 1);               /* "*": a word, left out */
+    expect_said("LEN 2 TO 9", "length 2 to 9", 1);            /* two numbers, in order */
+    expect_said("OCT+ 1", "octave up 1", 1);                  /* a symbol in an entry */
+    expect_said("OCT 2", "octave 2", 1);
+    expect_said("C#3 F#", "C sharp 3 F sharp", 1);            /* the reader's own: sharps .. */
+    expect_said("RATCH x2 x1", "RATCH 2 times 1 time", 1);    /* .. and times */
+    expect_said("LFO, ATK.", "L F O, attack.", 1);            /* punctuation kept */
     /* the synthesiser: sound, a sane level, silence after */
     for (i = 0; SAY[i]; i++) {
         int32_t pk;

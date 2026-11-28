@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: MIT
  * Copyright (C) 2026 Felucca-TTS contributors */
 /* announce: what a screen reader of a small instrument says, and when; any firmware, any speech (ANN_SPEAK, by
- * default tts_say). Each UI frame the firmware tells what is on the screen, then calls ann_frame:
+ * default tts_say). Each UI frame the firmware tells what is on the screen, then calls ann_update:
  *
  *     ann_screen("ENV 1");                                    the screen's name (page, menu, dialog, ..)
  *     ann_item(0, "ATK", "12", "ms", ANN_CARD | touched);     what each control shows (slot 0..ANN_SLOTS-1)
  *     ann_notice(msg);                                        a transient message, "" when none
- *     ann_frame(now_ms);
+ *     ann_update(now_ms);
  *
  * It speaks: a new screen (once it has stayed ANN_SCREEN_MS), with its cards' names and values (ann_verbose);
  * the value of a control the user turns (ANN_TOUCHED), its name first when it is another control than the last one
@@ -34,7 +34,7 @@ extern uint8_t ann_verbose;      /* 1 (default): a new screen's cards are read a
 void ann_screen(const char *name);
 void ann_item(uint32_t slot, const char *label, const char *value, const char *unit, uint32_t flags);
 void ann_notice(const char *text);
-void ann_frame(uint32_t now_ms);
+void ann_update(uint32_t now_ms);
 void ann_repeat(void);           /* say the screen and its cards again (a "where am I" button) */
 void ann_mute(int on);           /* stop speaking (and stay quiet) / speak again */
 #endif

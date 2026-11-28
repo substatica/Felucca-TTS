@@ -18,6 +18,7 @@ recordings.
 - [Mixing and performance: the GLO layer](#mixing-and-performance-the-glo-layer)
 - [The speech gesture: on/off, speed, volume](#the-speech-gesture-onoff-speed-volume)
 - [Settings that are remembered](#settings-that-are-remembered)
+- [With a computer: the FM-1 Screen Reader](#with-a-computer-the-fm-1-screen-reader)
 - [How words are pronounced](#how-words-are-pronounced)
 - [Limitations](#limitations)
 - [Trying it in the browser](#trying-it-in-the-browser)
@@ -161,6 +162,23 @@ Like Felucca's menu settings, they are written to memory a little later: when yo
 after about 10 seconds. They are never written while the sequencer is playing, because writing briefly interrupts
 the audio. If you power off within a few seconds of a change, the change may be lost.
 
+## With a computer: the FM-1 Screen Reader
+
+Felucca-TTS also works with the [FM-1 Screen Reader](https://charlesvestal.github.io/fm1-reader/), a web page by
+Charles Vestal that many FM-1 firmwares support. It speaks the same things with a clearer voice, or hands them to
+your own screen reader (VoiceOver, NVDA, JAWS, TalkBack).
+
+1. Connect the FM-1 to the computer by USB.
+2. Open <https://charlesvestal.github.io/fm1-reader/> in Chrome or Edge and click **Connect**.
+
+The page says the current screen, then everything the FM-1 says from then on.
+
+- It works whether the FM-1's own speech is on or off. To hear only the computer, switch the FM-1's speech off
+  (hold HOME + SAVE and let go).
+- The page can ask for the whole screen again at any time.
+- The FM-1 sends nothing over USB until the page connects, and stops a few seconds after the page closes.
+- The FM-1's voice and the page use the same list of words, so they say the same things.
+
 ## How words are pronounced
 
 The FM-1's screen uses short abbreviations. The voice says them as words:
@@ -173,6 +191,7 @@ The FM-1's screen uses short abbreviations. The voice says them as words:
 - "T1" to "T4" are "track 1" to "track 4". "C#" is "C sharp". "--" is "none".
 - Words with no vowels are spelled out: "LFO" is "L F O", "BPM" is "B P M".
 - Your own preset and project names are read using English pronunciation rules. Unusual names may sound odd.
+- The list of words is [firmware/words.tsv](firmware/words.tsv). The FM-1 Screen Reader page uses the same list.
 
 ## Limitations
 
@@ -196,7 +215,8 @@ Shift-click a button on the drawn panel to keep it held, for example to try the 
 
 ## For developers
 
-The gesture buttons, knobs, ranges, boot announcement and saving are all `#define` settings at the top of
-[firmware/src/a11y.c](firmware/src/a11y.c). That file also lists other button gestures that don't interfere with
+The gesture buttons, knobs, ranges, boot announcement, saving and the FM-1 Screen Reader (`A11Y_READER`) are all
+`#define` settings at the top of [firmware/src/a11y.c](firmware/src/a11y.c). The words both voices use are in
+[firmware/words.tsv](firmware/words.tsv), in the FM-1 Screen Reader's format. That file also lists other button gestures that don't interfere with
 the firmware. The speech engine itself, [firmware/tts/](firmware/tts/), is MIT-licensed and portable; see its
 [README](firmware/tts/README.md).

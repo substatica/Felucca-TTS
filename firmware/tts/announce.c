@@ -113,7 +113,7 @@ void ann_mute(int on)
         ANN_SPEAK("", 1);
 }
 
-void ann_frame(uint32_t now)
+void ann_update(uint32_t now)
 {
     uint32_t k;
     an_st.now = now;
