@@ -183,7 +183,7 @@ The FM-1's screen uses short abbreviations. The voice says them as words:
 
 ## Trying it in the browser
 
-The browser emulator runs the same firmware, voice included; see the [README](README.md) for how to build it. Under
+The [browser emulator](https://substatica.github.io/Felucca-TTS/webapp/try/) runs the same firmware, voice included. Under
 the panel, the **Speech** section has:
 
 - **Speak the screen:** speech on or off.

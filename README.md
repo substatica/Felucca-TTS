@@ -15,6 +15,16 @@ Felucca-TTS adds speech to Felucca, for blind and low-vision musicians. The FM-1
 
 **Status:** runs on a real FM-1 (release `v1.8.3-tts`), and is also tested in the browser emulator.
 
+## Install
+
+Back up your projects and presets first. Then connect the FM-1 by USB and use the
+**[Felucca-TTS web installer](https://substatica.github.io/Felucca-TTS/)** in Chrome or Edge. The installer can also
+return the FM-1 to the official firmware. The files are also on the
+[Releases](https://github.com/substatica/Felucca-TTS/releases) page.
+
+**[Try it in your browser](https://substatica.github.io/Felucca-TTS/webapp/try/)**: the firmware, speech included,
+with no FM-1 needed.
+
 ## How it works
 
 The speech engine runs inside the firmware and plays through the FM-1's own speaker and headphone output. It is
