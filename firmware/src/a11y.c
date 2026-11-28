@@ -103,7 +103,8 @@ static const char *const A11Y_DICT[] = {
     "ACC", "accent", "ALG", "algorithm", "ALGO", "algorithm", "AMT", "amount", "AMP", "amp", "AT", "aftertouch",
     "ATK", "attack", "BRIT", "brightness", "BRTH", "breath", "CHO", "chorus", "CHOR", "chorus", "CHRD", "chord",
     "CLK", "clock", "COLR", "color", "CRSH", "crush", "CUT", "cutoff", "DCAY", "decay", "DCY", "decay", "DEC", "decay",
-    "DECY", "decay", "DENS", "density", "DEST", "destination", "DST", "destination", "DIV", "division", "DLY", "delay",
+    "DECY", "decay", "DENS", "density", "DEST", "destination", "DST", "distortion", "DST1", "destination 1", "DST2", "destination 2",
+    "DST3", "destination 3", "DST4", "destination 4", "ATDST", "aftertouch destination", "DIV", "division", "DLY", "delay",
     "DRFT", "drift", "DRV", "drive", "DTN", "detune", "DTUN", "detune", "ENV", "envelope", "ENG", "engine",
     "EXC", "excite", "EXPR", "expression", "FAV", "favorite", "FB", "feedback", "FDBK", "feedback", "FLANG", "flanger",
     "FLT", "filter", "FREQ", "frequency", "FX", "effects", "GLO", "global", "HARM", "harmonic", "INST", "instrument",
@@ -330,6 +331,8 @@ static void a11y_card(uint32_t c, const char *label, const char *val, const char
         if (trk[c].p[P_MUTE])
             str_cpy(u + str_len(u), ", MUTED", sizeof u - str_len(u));
     }
+    if (str_eq(label, "DST") && cur_page()->graph == GR_MOD)
+        str_cpy(l, "DEST", sizeof l);          /* (DST: FX's distortion; the MOD page's DST is its destination) */
     ann_item(c, l, v, u, ANN_CARD | (hot ? ANN_TOUCHED : 0));
 }
 

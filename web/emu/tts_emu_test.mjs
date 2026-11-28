@@ -181,5 +181,14 @@ check("  back on: the screen again", s.length === 1 && /^LFO 1 OF \d/.test(s[0])
   gesture();                                                      // (this one: back on, for the checks after)
 }
 
+{ // DST: FX's distortion (the dictionary), the MOD page's destination (shown DST, said DEST)
+  const quiet = () => { for (let i = 0; i < 30 && ex.web_tts_busy(); i++) render(300); };
+  render(1500); quiet();
+  s = during(() => { tap(B.FX); quiet(); });
+  check("FX page 1: DST (distortion), as shown", s.length >= 1 && /^FX 1 OF \d+, DST /.test(s.at(-1)), s);
+  s = during(() => { for (let i = 0; i < 4; i++) { tap(B.LFO); quiet(); } });
+  check("MOD page: DST said as DEST (destination)", s.length >= 1 && /^MOD \d+ OF \d+, SLOT .*, DEST /.test(s.at(-1)), s);
+}
+
 console.log(fails ? `tts: ${fails} FAILED` : "tts: all ok");
 process.exit(fails ? 1 : 0);
