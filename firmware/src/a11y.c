@@ -310,6 +310,15 @@ static uint32_t a11y_down(void)                /* the buttons down, by label (bi
  * down (for A11Y_GESTURE_MS); then, until they are all let go, their taps and holds are swallowed as the firmware
  * swallows its own (btn_hold's bit 1; a page button's pending release) and A11Y_RATE_KNOB's turns are taken */
 static struct { uint32_t t0, quiet; uint8_t armed, turned; } a11y_g;
+/* a knob's steps for the gesture: panel_enc's read, past panel_taken (the scan counts detents at 10 kHz, mid-pass: one
+ * landing after this read would reach the tempo or the track further down the same pass if panel_enc still gave it) */
+static int32_t a11y_enc(uint32_t role)
+{
+    int32_t s = fm1_enc_take(panel.enc[role]) * panel.dir[role];
+    if (s)
+        panel_moved = 1;
+    return s;
+}
 static void a11y_input(void)
 {
     uint32_t down = a11y_down(), all = (down & A11Y_GESTURE) == A11Y_GESTURE, b;
@@ -324,15 +333,17 @@ static void a11y_input(void)
     }
     if (!a11y_g.armed) {                               /* just let go: the knobs' last turns are dropped */
         if (a11y_g.quiet && fm1_ms - a11y_g.quiet < A11Y_QUIET_MS) {
-            if ((panel_enc(A11Y_VOL_KNOB) | panel_enc(A11Y_RATE_KNOB)) != 0)
+            if ((a11y_enc(A11Y_VOL_KNOB) | a11y_enc(A11Y_RATE_KNOB)) != 0)
                 a11y_g.quiet = fm1_ms | 1u;
         } else {
             a11y_g.quiet = 0;
+            panel_taken = 0;                           /* the knobs are the firmware's again */
         }
         return;
     }
     a11y_g.quiet = fm1_ms | 1u;
-    if ((s = panel_enc(A11Y_VOL_KNOB)) != 0) {         /* the volume: said at once, at the new volume */
+    panel_taken = 1u << A11Y_VOL_KNOB | 1u << A11Y_RATE_KNOB;   /* nobody else reads them, this pass or later */
+    if ((s = a11y_enc(A11Y_VOL_KNOB)) != 0) {         /* the volume: said at once, at the new volume */
         char t[24] = "SPEECH VOLUME ";
         a11y_vol += s * A11Y_VOL_STEP;
         a11y_vol = a11y_vol < A11Y_VOL_MIN ? A11Y_VOL_MIN : a11y_vol > A11Y_VOL_MAX ? A11Y_VOL_MAX : a11y_vol;
@@ -341,7 +352,7 @@ static void a11y_input(void)
         a11y_speak(t, 1, 1);
         a11y_g.turned = 1;
     }
-    if ((s = panel_enc(A11Y_RATE_KNOB)) != 0) {        /* the speed: said at once, at the new speed */
+    if ((s = a11y_enc(A11Y_RATE_KNOB)) != 0) {         /* the speed: said at once, at the new speed */
         char t[16] = "SPEED ";
         a11y_rate += s * A11Y_RATE_STEP;
         a11y_rate = a11y_rate < A11Y_RATE_MIN ? A11Y_RATE_MIN : a11y_rate > A11Y_RATE_MAX ? A11Y_RATE_MAX : a11y_rate;
