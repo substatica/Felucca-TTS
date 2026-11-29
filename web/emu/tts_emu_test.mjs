@@ -114,6 +114,13 @@ check("HOME + SAVE held, ALGORITHM -3: the speech's volume, and no switch, no al
   check(`MASTER turns the speech too: peak ${hi.toFixed(3)} at full, ${lo.toFixed(3)} at 30 %`, hi > 0.05 && lo < hi * 0.2 && lo > 0, { hi, lo });
 }
 gesture(() => { for (let i = 0; i < 2; i++) { ex.web_enc(EN.SELECT, -1); render(60); } render(300); });
+s = during(() => { ex.web_buttons(both); render(200); ex.web_enc(EN.SELECT, 1); render(60); ex.web_buttons(0); render(20);
+                   ex.web_enc(EN.SELECT, 1); render(100); ex.web_enc(EN.ALGO, 1); render(300); });
+check("HOME + SAVE let go mid-turn: the last clicks are dropped, no tempo, no track", s.at(-1) === "SPEED 135" &&
+      !s.some((t) => /BPM|TRACK|SPEECH/.test(t)) && (ex.web_tts_state() >> 8 & 0xff) === 135, s);
+s = during(() => { render(600); ex.web_enc(EN.SELECT, 1); render(300); ex.web_enc(EN.SELECT, -1); render(300); });
+check("  still a moment: SELECT is the tempo again", s.some((t) => /^BPM \d+$/.test(t)), s);
+gesture(() => { ex.web_enc(EN.SELECT, -1); render(300); });
 
 render(3000);
 ex.web_tts_on(0);

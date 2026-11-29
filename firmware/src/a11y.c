@@ -46,6 +46,11 @@
 #define A11Y_VOL_MIN 10
 #define A11Y_VOL_MAX 150                       /* (above 100: louder than its peaks' -4 dB under the output's ceiling) */
 #define A11Y_VOL_DEF 100
+#ifndef A11Y_QUIET_MS
+#define A11Y_QUIET_MS 400u                     /* after the gesture is let go, its knobs' turns are still taken (and
+                                                * dropped) until they have been still this long: a click finishing as
+                                                * the buttons come up is no tempo or track change */
+#endif
 
 /* ---- saved: speech on / off and its speed kept with the settings, across power-offs (A11Y_SAVE 1, the default; 0:
  * neither is kept, every power-on starts with the speech on at A11Y_RATE_DEF). Where: A11Y_SAVE_BYTE's bits 1..7, by
@@ -266,7 +271,7 @@ static uint32_t a11y_down(void)                /* the buttons down, by label (bi
 /* ui_input.c, every pass (each ms), before it reads the buttons: the speech gesture. Armed once its buttons are all
  * down (for A11Y_GESTURE_MS); then, until they are all let go, their taps and holds are swallowed as the firmware
  * swallows its own (btn_hold's bit 1; a page button's pending release) and A11Y_RATE_KNOB's turns are taken */
-static struct { uint32_t t0; uint8_t armed, turned; } a11y_g;
+static struct { uint32_t t0, quiet; uint8_t armed, turned; } a11y_g;
 static void a11y_input(void)
 {
     uint32_t down = a11y_down(), all = (down & A11Y_GESTURE) == A11Y_GESTURE, b;
@@ -279,8 +284,16 @@ static void a11y_input(void)
         a11y_g.armed = 1;
         a11y_g.turned = 0;
     }
-    if (!a11y_g.armed)
+    if (!a11y_g.armed) {                               /* just let go: the knobs' last turns are dropped */
+        if (a11y_g.quiet && fm1_ms - a11y_g.quiet < A11Y_QUIET_MS) {
+            if ((panel_enc(A11Y_VOL_KNOB) | panel_enc(A11Y_RATE_KNOB)) != 0)
+                a11y_g.quiet = fm1_ms | 1u;
+        } else {
+            a11y_g.quiet = 0;
+        }
         return;
+    }
+    a11y_g.quiet = fm1_ms | 1u;
     if ((s = panel_enc(A11Y_VOL_KNOB)) != 0) {         /* the volume: said at once, at the new volume */
         char t[24] = "SPEECH VOLUME ";
         a11y_vol += s * A11Y_VOL_STEP;
