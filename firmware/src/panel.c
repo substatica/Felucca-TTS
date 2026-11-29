@@ -57,9 +57,18 @@ static uint32_t panel_btn_of(uint32_t matrix_id)        /* label of a matrix but
 
 /* steps of a role, + = clockwise */
 static uint8_t panel_moved;                     /* a knob turned since ui.c scr_input last looked (SCREEN OFF) */
+#if FELUCCA_A11Y
+static uint32_t panel_taken;                    /* Felucca-TTS: roles (bit) the speech gesture has: read by a11y.c
+                                                 * only (a detent landing mid-pass waits for it, #102) */
+#endif
 static int32_t panel_enc(uint32_t role)
 {
-    int32_t s = fm1_enc_take(panel.enc[role]) * panel.dir[role];
+    int32_t s;
+#if FELUCCA_A11Y
+    if ((panel_taken >> role) & 1u)
+        return 0;
+#endif
+    s = fm1_enc_take(panel.enc[role]) * panel.dir[role];
     if (s)
         panel_moved = 1;
     return s;

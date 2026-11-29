@@ -17,7 +17,7 @@ Felucca-TTS adds speech to Felucca, for blind and low-vision musicians. The FM-1
 **How to use it:** see **[manual.md](manual.md)** for every spoken feature and control, including the speech gesture
 (hold **HOME + SAVE**) that switches speech on or off and sets its speed and volume.
 
-**Status:** runs on a real FM-1 (release `v1.8.3-tts`), and is also tested in the browser emulator.
+**Status:** runs on a real FM-1 (latest release `v1.8.3-tts2`), and is also tested in the browser emulator.
 
 ## Install
 
